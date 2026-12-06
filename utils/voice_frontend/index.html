@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; }
+    .wrap {
+      display: flex; align-items: center; gap: 0.65rem;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    }
+    button {
+      background: linear-gradient(135deg, rgba(139,92,246,.95), rgba(79,70,229,.95));
+      color: #fff; border: 1px solid rgba(167,139,250,.55); border-radius: 10px;
+      padding: 0.45rem 0.85rem; font-weight: 600; font-size: 0.82rem; cursor: pointer;
+      transition: filter .15s ease, transform .15s ease;
+    }
+    button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    button:disabled { opacity: 0.5; cursor: default; transform: none; }
+    button.listening {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      border-color: #fca5a5;
+    }
+    .status { color: #9AA3C7; font-size: 0.76rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <button id="mic" type="button">🎙 Speak</button>
+    <span class="status" id="status">Click, allow the microphone, then speak.</span>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('mic');
+      const status = document.getElementById('status');
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function send(type, extra) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, extra || {}),
+          '*'
+        );
+      }
+
+      // Announce readiness to the Streamlit host, then fix the iframe height.
+      send('streamlit:componentReady', { apiVersion: 1 });
+      send('streamlit:setFrameHeight', { height: 56 });
+
+      if (!Recognition) {
+        status.textContent = 'Speech recognition is not supported here - please type instead.';
+        btn.disabled = true;
+        return;
+      }
+
+      const recognition = new Recognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      let listening = false;
+
+      function setListening(value) {
+        listening = value;
+        btn.classList.toggle('listening', value);
+        btn.textContent = value ? '⏹ Stop' : '🎙 Speak';
+      }
+
+      recognition.onstart = function () {
+        setListening(true);
+        status.textContent = 'Listening...';
+      };
+      recognition.onerror = function (event) {
+        setListening(false);
+        status.textContent = 'Microphone error: ' + event.error + '. Please type instead.';
+      };
+      recognition.onend = function () {
+        setListening(false);
+      };
+      recognition.onresult = function (event) {
+        const text = (event.results[0][0].transcript || '').trim();
+        if (!text) {
+          status.textContent = 'Nothing heard - try again.';
+          return;
+        }
+        status.textContent = 'Heard: ' + text;
+        send('streamlit:setComponentValue', { value: text, dataType: 'json' });
+      };
+
+      btn.addEventListener('click', function () {
+        if (listening) {
+          recognition.stop();
+          return;
+        }
+        try {
+          recognition.start();
+        } catch (error) {
+          status.textContent = 'Could not start: ' + error.message;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

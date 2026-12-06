@@ -1,0 +1,8 @@
+# APP YOURSELF - runtime dependencies
+streamlit>=1.38,<2.0
+pandas>=2.1,<3.0
+plotly>=5.20,<7.0
+python-dotenv>=1.0,<2.0
+
+# Testing
+pytest>=8.0,<9.0
